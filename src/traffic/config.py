@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 from pathlib import Path
@@ -40,7 +41,8 @@ class Config:
                 f"Provider '{provider_name}' is not supported. "
                 f"Supported providers: {supported}."
             )
-        return getattr(routingpy, info["class_name"])
+        module = importlib.import_module(info["module"]) if "module" in info else routingpy
+        return getattr(module, info["class_name"])
 
     def _load_config(self):
         """Safely loads the config file if it exists."""

@@ -7,13 +7,16 @@ Both `config.py` (for resolving the `routingpy` client class) and `geo.py`
 `traffic init` is guaranteed to be usable by `Router`.
 
 Each entry maps a canonical key to:
-  - ``class_name``: the ``routingpy`` client class to instantiate.
+  - ``class_name``: the client class to instantiate.
+  - ``module`` (optional): where ``class_name`` lives; defaults to ``routingpy``.
   - ``aliases``: alternative names accepted from the user (case-insensitive).
   - ``profiles``: generic profile name -> provider-specific profile string.
   - ``traffic``: how to get live-traffic durations for the ``car`` profile, or
     ``None`` if the provider has none. Either ``{"profile": <car profile>}``
-    (a traffic-aware profile) or ``{"departure_time": True}`` (pass the current
-    time and read ``duration_in_traffic`` from the Google legs).
+    (a traffic-aware profile), ``{"departure_time": True}`` (pass the current
+    time and read ``duration_in_traffic`` from the Google legs), or
+    ``{"routing_preference": ...}`` (Routes API; the client reports the
+    free-flow figure as ``static_duration``).
 """
 
 PROVIDERS: dict = {
@@ -40,6 +43,15 @@ PROVIDERS: dict = {
         "aliases": ("google", "googlemaps"),
         "profiles": {"bike": "bicycling", "car": "driving", "walk": "walking"},
         "traffic": {"departure_time": True},
+    },
+    # Google's Routes API. The legacy Directions API behind `google_maps` can't
+    # be enabled on new Cloud projects, so new Google setups should use this.
+    "google_routes": {
+        "class_name": "GoogleRoutes",
+        "module": "traffic.routes",
+        "aliases": ("googleroutes", "routes"),
+        "profiles": {"bike": "BICYCLE", "car": "DRIVE", "walk": "WALK"},
+        "traffic": {"routing_preference": "TRAFFIC_AWARE"},
     },
 }
 
@@ -74,6 +86,11 @@ def avoid_kwargs(key, motorways=False, tolls=False):
         return {"options": {"avoid_features": features}}
     if key == "google_maps":
         return {"avoid": ["highways"] * motorways + ["tolls"] * tolls}
+    if key == "google_routes":
+        modifiers = {"avoidHighways": True} if motorways else {}
+        if tolls:
+            modifiers["avoidTolls"] = True
+        return {"route_modifiers": modifiers}
     if key == "mapbox":
         return {"exclude": ",".join(["motorway"] * motorways + ["toll"] * tolls)}
     if key == "graphhopper":

@@ -1,5 +1,6 @@
 """CLI tests. The geocoder and routing clients are faked; nothing touches the network."""
 
+import importlib
 import json
 import stat
 from types import SimpleNamespace
@@ -43,7 +44,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(geo, "_geocode_cache", {})
     monkeypatch.setattr(geo, "_disk_cache", None)
     for info in PROVIDERS.values():
-        monkeypatch.setattr(routingpy, info["class_name"], FakeClient)
+        module = importlib.import_module(info["module"]) if "module" in info else routingpy
+        monkeypatch.setattr(module, info["class_name"], FakeClient)
     monkeypatch.setattr(FakeClient, "calls", [])
     monkeypatch.setattr(FakeClient, "result", SimpleNamespace(duration=3600, raw={}))
 
@@ -113,6 +115,40 @@ def test_google_without_duration_in_traffic_is_not_traffic_aware(env):
     code, out = run_json(env, "birmingham", "london")
     assert (out["duration_seconds"], out["traffic_aware"]) == (3000, False)
     assert "duration_free_flow_seconds" not in out
+
+
+def test_google_routes_is_traffic_aware_with_static_duration(env):
+    env.configure("google_routes")
+    FakeClient.result = SimpleNamespace(duration=4000, static_duration=3000, raw={})
+    code, out = run_json(env, "birmingham", "london")
+    assert code == 0
+    assert FakeClient.calls[0] == {
+        "locations": [[-1.8904, 52.4862], [-0.1276, 51.5072]],
+        "profile": "DRIVE",
+        "routing_preference": "TRAFFIC_AWARE",
+    }
+    assert out["duration_seconds"] == 4000
+    assert out["duration_free_flow_seconds"] == 3000
+    assert out["traffic_aware"] is True
+    assert out["provider"] == "google_routes"
+
+
+def test_google_routes_bike_sends_no_routing_preference(env):
+    env.configure("routes", profile="bike")
+    code, out = run_json(env, "birmingham", "london")
+    assert FakeClient.calls[0]["profile"] == "BICYCLE"
+    assert "routing_preference" not in FakeClient.calls[0]
+    assert out["traffic_aware"] is False
+
+
+def test_api_key_not_valid_is_auth(env):
+    env.configure("google_routes")
+    FakeClient.result = RouterApiError(
+        400, '{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}'
+    )
+    code, out = run_json(env, "birmingham", "london")
+    assert (code, out["error_kind"]) == (1, "auth")
+    assert out["error"].startswith("API key not valid.")
 
 
 def test_mapbox_uses_driving_traffic(env):
@@ -328,6 +364,7 @@ def test_config_is_private(env):
     [
         ("ors", {"options": {"avoid_features": ["highways", "tollways"]}}),
         ("google_maps", {"avoid": ["highways", "tolls"]}),
+        ("google_routes", {"route_modifiers": {"avoidHighways": True, "avoidTolls": True}}),
         ("mapbox", {"exclude": "motorway,toll"}),
         ("graphhopper", {
             "custom_model": {"priority": [
