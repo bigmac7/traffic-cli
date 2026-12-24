@@ -14,6 +14,7 @@ from geopy.extra.rate_limiter import RateLimiter
 from geopy.location import Location
 from traffic.config import Config
 from traffic.providers import avoid_kwargs, resolve_provider
+from traffic.routes import parse_duration
 
 
 class TrafficError(ValueError):
@@ -177,6 +178,14 @@ def normalize_country(value):
     return code
 
 
+def _leg_seconds(duration):
+    if isinstance(duration, dict):  # Google Directions: {"value": 600}
+        return duration["value"]
+    if isinstance(duration, str):  # Google Routes: "600s"
+        return parse_duration(duration)
+    return duration
+
+
 # GraphHopper instruction signs marking the end of a leg.
 _GH_VIA_REACHED = 5
 _GH_FINISH = 4
@@ -207,11 +216,8 @@ def extract_leg_durations(raw, leg_count):
             if "segments" in route:  # ORS json
                 legs = [seg["duration"] for seg in route["segments"]]
             elif "legs" in route:  # Mapbox/OSRM, Google
-                legs = [
-                    leg["duration"]["value"] if isinstance(leg["duration"], dict) else leg["duration"]
-                    for leg in route["legs"]
-                ]
-    except (KeyError, IndexError, TypeError):
+                legs = [_leg_seconds(leg["duration"]) for leg in route["legs"]]
+    except (KeyError, IndexError, TypeError, ValueError):
         return None
     if legs is None or len(legs) != leg_count:
         return None
@@ -327,7 +333,6 @@ class Router:
             # Routes API: `duration` includes traffic, `staticDuration` doesn't.
             self.traffic_aware = True
             self.free_flow_duration = getattr(route, "static_duration", None)
-            return route.duration
 
         if traffic.get("departure_time"):
             # routingpy sums leg["duration"] (no traffic); Google puts the

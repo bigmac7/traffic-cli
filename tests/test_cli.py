@@ -472,6 +472,18 @@ def test_google_multi_stop_has_no_live_traffic(env, monkeypatch):
     assert [leg["duration_seconds"] for leg in out["legs"]] == [600, 900]
 
 
+def test_google_routes_multi_stop_has_traffic_and_legs(env, monkeypatch):
+    monkeypatch.setitem(PLACES, "coventry", COVENTRY)
+    env.configure("google_routes")
+    raw = {"routes": [{"legs": [{"duration": "600s"}, {"duration": "900s"}]}]}
+    FakeClient.result = SimpleNamespace(duration=1500, static_duration=1200, raw=raw)
+    code, out = run_json(env, "birmingham to coventry to london")
+    assert code == 0
+    assert len(FakeClient.calls[0]["locations"]) == 3
+    assert [leg["duration_seconds"] for leg in out["legs"]] == [600, 900]
+    assert (out["duration_seconds"], out["duration_free_flow_seconds"], out["traffic_aware"]) == (1500, 1200, True)
+
+
 def test_missing_breakdown_makes_no_extra_requests(env, monkeypatch):
     monkeypatch.setitem(PLACES, "coventry", COVENTRY)
     env.configure("ors")

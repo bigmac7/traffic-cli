@@ -162,8 +162,10 @@ total in `text` with the leg times, e.g. `12m → 25m`.
 Leg times come from the same single routing request. If a response has no
 per-leg breakdown, `legs` is empty and only the total is shown.
 
-Google returns no live traffic for routes with intermediate stops, so a
-multi-stop Google route is a free-flow estimate (`traffic_aware: false`).
+The legacy `google_maps` provider gets no live traffic for routes with
+intermediate stops, so its multi-stop times are free-flow estimates
+(`traffic_aware: false`). `google_routes` includes traffic on every leg. It
+accepts up to 25 intermediate stops, and Google charges a higher rate above 10.
 Mapbox includes traffic for up to 25 stops.
 
 ### Saved variables
