@@ -314,12 +314,20 @@ class Router:
             kwargs["profile"] = traffic["profile"]
         if traffic.get("departure_time"):
             kwargs["departure_time"] = int(time.time())
+        if "routing_preference" in traffic:
+            kwargs["routing_preference"] = traffic["routing_preference"]
 
         route = self.routing_client.directions(locations=coords, **kwargs)
         self.traffic_aware = "profile" in traffic
         self.free_flow_duration = None
         duration = route.duration
         legs = extract_leg_durations(getattr(route, "raw", None), len(coords) - 1)
+
+        if "routing_preference" in traffic:
+            # Routes API: `duration` includes traffic, `staticDuration` doesn't.
+            self.traffic_aware = True
+            self.free_flow_duration = getattr(route, "static_duration", None)
+            return route.duration
 
         if traffic.get("departure_time"):
             # routingpy sums leg["duration"] (no traffic); Google puts the

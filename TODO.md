@@ -1,43 +1,22 @@
 # TODO
 
-## 1. Move the Google provider to the Routes API
+## 1. Check `google_routes` against the live Routes API
 
-**Problem.** `google_maps` uses Google's legacy Directions API through
-`routingpy.Google`. Since October 2026 that API can no longer be enabled on
-new Google Cloud projects, so new users cannot set up the provider. Existing
-projects still work.
+`google_routes` (see `src/traffic/routes.py`) is covered by tests with faked
+HTTP only. Before a release, run it once with a real key:
 
-**Proposal.** Call the Routes API (`POST
-https://routes.googleapis.com/directions/v2:computeRoutes`) for Google.
-`routingpy` 1.3.0 has no Routes client, so either use a newer `routingpy` if
-it adds one, or write a small client. If writing one, raise `routingpy`
-exceptions from it so `format_error_message` and `error_kind` keep working.
+- `traffic --json` with the `car` profile returns `traffic_aware: true` and a
+  `duration_free_flow_seconds`, and `--no-traffic`, `--no-motorways` and
+  `--no-tolls` give sensible results.
+- A key for a project without Routes API enabled gives an `auth` error whose
+  message tells the user to enable it.
+- Check the billing report: `--no-traffic` (with or without the avoid flags)
+  should show as *Compute Routes Essentials*. Google's SKU list names
+  `TRAFFIC_AWARE` as a Pro trigger and doesn't list `avoidTolls` or
+  `avoidHighways` as Pro or Enterprise triggers.
 
-- Traffic: `routingPreference: TRAFFIC_AWARE` gives `duration` with traffic
-  and `staticDuration` without, which fill `duration_seconds` and
-  `duration_free_flow_seconds`. `--no-traffic` sends `TRAFFIC_UNAWARE`.
-- Avoid: `routeModifiers.avoidHighways` / `avoidTolls`.
-- Profiles: `DRIVE`, `BICYCLE`, `WALK`.
-- Durations come back as strings like `"1234s"`, and a field mask
-  (`X-Goog-FieldMask`) is required.
+## 2. Retire `google_maps` when Google does
 
-**Watch out: existing users cannot be switched silently.** Not yet verified,
-but expected: the Routes API has to be enabled in each Cloud project
-separately, and API keys restricted to "Directions API" need "Routes API"
-added. Switching `google_maps` underneath them would turn working setups into
-`auth` errors. Options:
-
-- Add a new provider (for example `google_routes`), recommend it for new
-  setups, and leave `google_maps` on the legacy API until Google retires it.
-- Or switch `google_maps` and fall back to the legacy API when Routes answers
-  "service disabled", with a one-line hint to enable it.
-
-**Verify before relying on it.**
-
-- Which Routes options move a request from Essentials to Pro billing. Traffic
-  aware routing does. Check whether `avoidTolls` and `avoidHighways` do too.
-- That enabling and key restrictions work as described above.
-
-**Done when.** Tests show the Routes request body for traffic, `--no-traffic`
-and avoid flags, durations are parsed from the `"Ns"` form, and an existing
-`google_maps` config keeps working without any user action.
+`google_maps` stays on the legacy Directions API so existing setups keep
+working. When Google announces a shutdown date, point `google_maps` users at
+`traffic set provider_name google_routes` (or switch it over automatically).

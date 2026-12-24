@@ -12,7 +12,7 @@ Travel time: 3 hours, 58 mins
 
 Locations can be place names, addresses, or postcodes. Geocoding is done via
 OpenStreetMap's Nominatim; routing is delegated to a provider you configure
-(OpenRouteService, GraphHopper, Mapbox, or Google Maps).
+(OpenRouteService, GraphHopper, Mapbox, or Google).
 
 ## Installation
 
@@ -49,19 +49,37 @@ Configuration is stored at `~/.traffic/config.json`, readable only by you
 | OpenRouteService   | `ors`          | No           | https://openrouteservice.org/          |
 | GraphHopper        | `graphhopper`  | No           | https://www.graphhopper.com/           |
 | Mapbox             | `mapbox`       | Yes          | https://www.mapbox.com/                |
-| Google Maps        | `google_maps`  | Yes          | https://developers.google.com/maps     |
+| Google Routes API  | `google_routes`| Yes          | https://developers.google.com/maps/documentation/routes |
+| Google Maps (legacy Directions API) | `google_maps` | Yes | https://developers.google.com/maps |
 
-With the `car` profile, Mapbox (`driving-traffic`) and Google Maps (departure
-time *now*) return durations that include current traffic. OpenRouteService
-and GraphHopper return a free-flow estimate, and the default output says so.
+With the `car` profile, Mapbox (`driving-traffic`) and both Google providers
+return durations that include current traffic. OpenRouteService and
+GraphHopper return a free-flow estimate, and the default output says so.
 Pass `--no-traffic` to get the free-flow duration from any provider.
 
-Google bills a request that returns traffic data (`duration_in_traffic`) as
-*Directions Advanced*: $10 per 1,000 requests after 5,000 free a month,
-against $5 per 1,000 after 10,000 free without traffic. `--no-traffic` keeps
-you on the cheaper rate. traffic-cli uses Google's legacy Directions API,
-which can no longer be enabled on new Google Cloud projects (since October
-2026); existing projects still work.
+### Google
+
+For a new Google setup, use `google_routes`. It calls Google's
+[Routes API](https://developers.google.com/maps/documentation/routes), so
+enable **Routes API** in your Google Cloud project, and if your key is
+restricted, allow it for Routes API:
+
+```bash
+traffic init google_routes YOUR_API_KEY car
+```
+
+`google_maps` uses Google's legacy Directions API, which can no longer be
+enabled on new Google Cloud projects (since October 2026). Existing setups
+keep working unchanged. To move one over, enable Routes API for your project
+and key, then run `traffic set provider_name google_routes`.
+
+With `google_routes`, a `car` request that includes traffic is billed as
+*Compute Routes Pro*; `--no-traffic`, `bike` and `walk` requests are billed
+as *Compute Routes Essentials*. With `google_maps`, a request that returns
+traffic data (`duration_in_traffic`) is billed as *Directions Advanced*
+($10 per 1,000 requests after 5,000 free a month, against $5 per 1,000 after
+10,000 free without traffic), so `--no-traffic` keeps you on the cheaper
+rate. See Google's pricing pages for current Routes API rates.
 
 ### Travel profiles
 
@@ -220,7 +238,7 @@ Other options:
 
 `duration_seconds` includes traffic when `traffic_aware` is true.
 `duration_free_flow_seconds` is present only when the provider reports it
-(currently Google Maps; Mapbox's traffic profile has no free-flow figure).
+(currently the Google providers; Mapbox's traffic profile has no free-flow figure).
 
 On failure the exit code is 1 and the object has `"class": "error"`, a
 human-readable `error`, and an `error_kind`: one of `config`, `usage`,

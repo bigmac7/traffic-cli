@@ -151,6 +151,7 @@ def format_error_message(exc: Exception) -> tuple:
         or "unauthorized" in lower_msg
         or "invalid token" in lower_msg
         or "invalid api key" in lower_msg
+        or "api key not valid" in lower_msg  # Google returns this with a 400
         or "not authorized" in lower_msg
     ):
         kind = "auth"
