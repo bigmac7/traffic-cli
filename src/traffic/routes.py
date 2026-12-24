@@ -22,7 +22,7 @@ from routingpy.exceptions import OverQueryLimit, RouterApiError, RouterServerErr
 ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes"
 # The Routes API requires a field mask. Asking only for these keeps the
 # request on the cheapest SKU the other options allow.
-FIELD_MASK = "routes.duration,routes.staticDuration,routes.distanceMeters"
+FIELD_MASK = "routes.duration,routes.staticDuration,routes.distanceMeters,routes.legs.duration"
 # routingPreference may only be sent with these travel modes; the API rejects
 # it for WALK and BICYCLE.
 _TRAFFIC_MODES = ("DRIVE", "TWO_WHEELER")
@@ -52,12 +52,10 @@ def _waypoint(lon, lat):
 
 def build_request(locations, profile, routing_preference=None, route_modifiers=None):
     """Build the ``computeRoutes`` body. ``locations`` are ``[lon, lat]`` pairs, as in ``routingpy``."""
-    (o_lon, o_lat), (d_lon, d_lat) = locations[0], locations[-1]
-    body = {
-        "origin": _waypoint(o_lon, o_lat),
-        "destination": _waypoint(d_lon, d_lat),
-        "travelMode": profile,
-    }
+    origin, *stops, destination = [_waypoint(lon, lat) for lon, lat in locations]
+    body = {"origin": origin, "destination": destination, "travelMode": profile}
+    if stops:
+        body["intermediates"] = stops
     if profile in _TRAFFIC_MODES:
         body["routingPreference"] = routing_preference or "TRAFFIC_UNAWARE"
     if route_modifiers:

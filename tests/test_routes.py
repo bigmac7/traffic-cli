@@ -64,6 +64,16 @@ def test_traffic_aware_request(http):
     assert (result.duration, result.static_duration, result.distance) == (1500, 1200, 20000)
 
 
+def test_stops_are_sent_as_intermediates_in_order(http):
+    sent, _ = http
+    stops = [LOCATIONS[0], [-1.5197, 52.4068], [-1.0, 52.0], LOCATIONS[1]]
+    routes.GoogleRoutes(api_key="k").directions(locations=stops, profile="DRIVE")
+    body = json.loads(sent[0].data)
+    points = [body["origin"], *body["intermediates"], body["destination"]]
+    assert [[p["location"]["latLng"]["longitude"], p["location"]["latLng"]["latitude"]] for p in points] == stops
+    assert "routes.legs.duration" in sent[0].get_header("X-goog-fieldmask").split(",")
+
+
 def test_no_traffic_sends_traffic_unaware(http):
     sent, _ = http
     routes.GoogleRoutes(api_key="k").directions(locations=LOCATIONS, profile="DRIVE")

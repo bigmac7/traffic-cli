@@ -8,6 +8,8 @@ HTTP only. Before a release, run it once with a real key:
 - `traffic --json` with the `car` profile returns `traffic_aware: true` and a
   `duration_free_flow_seconds`, and `--no-traffic`, `--no-motorways` and
   `--no-tolls` give sensible results.
+- A multi-stop trip (`traffic --json a to b to c`) returns one leg per hop, and
+  the legs add up to the total.
 - A key for a project without Routes API enabled gives an `auth` error whose
   message tells the user to enable it.
 - Check the billing report: `--no-traffic` (with or without the avoid flags)
